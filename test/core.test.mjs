@@ -331,3 +331,40 @@ test("member-only preferences keep the old storage key without a Pro-only label"
   assert.match(result.message, /仅显示已识别会员/);
   assert.doesNotMatch(result.message, /Pro 会员/);
 });
+
+
+test("migrated plugin logins ignore legacy quota and win duplicate identities", async () => {
+  const f = await fixture();
+  const email = "migrated@example.test";
+  const newer = { ...login(email, "Antigravity Starter Quota"), agent: "plugin:antigravity", project: undefined };
+  for (const rows of [[login(email), newer], [newer, login(email)]]) {
+    f.write(f.core.PATHS.loginsJson, rows);
+    f.write(f.core.PATHS.quotasJson, { [`antigravity/${email}`]: quota(100, 100) });
+    const state = f.core.getFullState();
+    assert.equal(state.accounts.length, 1);
+    const a = state.accounts[0];
+    assert.equal(a.plan, "Antigravity Starter Quota");
+    assert.equal(a.inMagpie, true);
+    assert.equal(a.isEligible, true);
+    assert.equal(a.isFree, true);
+    assert.equal(a.isPaid, false);
+    assert.equal(a.quota, null);
+    assert.deepEqual(f.read(f.core.PATHS.loginsJson), JSON.parse(JSON.stringify(rows)));
+  }
+});
+
+test("plugin Pro membership is known without a quota and uses only its own quota", async () => {
+  const f = await fixture();
+  const email = "pro@example.test";
+  f.write(f.core.PATHS.loginsJson, [{ ...login(email), agent: "plugin:antigravity", project: undefined }]);
+  let a = f.core.getFullState().accounts[0];
+  assert.equal(a.plan, "Google AI Pro");
+  assert.equal(a.isPaid, true);
+  assert.equal(a.quota, null);
+  const current = quota(70, 60);
+  current.quota.plan = "Antigravity Starter Quota";
+  f.write(f.core.PATHS.quotasJson, { [`antigravity/${email}`]: quota(1, 2), [`plugin:antigravity/${email}`]: current });
+  a = f.core.getFullState().accounts[0];
+  assert.equal(a.plan, "Google AI Pro");
+  assert.equal(a.quota.pools[0].remaining, 70);
+});

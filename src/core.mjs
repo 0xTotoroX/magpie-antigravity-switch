@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Magpie 套餐与配额 JSON、本地凭据、macOS security 与 language_server 登录身份。
+ * [INPUT]: Magpie 旧版与 plugin:antigravity 身份的套餐与配额 JSON、本地凭据、macOS security 与 language_server 登录身份。
  * [OUTPUT]: Magpie 单一来源的套餐与配额窗口、会员分类、登录状态、校验备份、账号操作与无凭据的 page/state.js。
  * [POS]: CLI 与守护进程共用核心；状态脚本供 page/app.js 渲染，运行身份与待生效凭据分别返回。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -627,9 +627,15 @@ export function getFullState() {
   const desktopStatus = !lsRunning ? "stopped" : !desktopRuntimeEmail ? "unknown" : desktopPending ? "pending" : "running";
   const cliEmail = cliPayload?.id_token_email || null;
 
-  const antigravityLogins = Array.isArray(logins)
-    ? logins.filter((item) => item && item.agent === "antigravity" && getLoginEmail(item))
-    : [];
+  // A migrated plugin login supersedes the legacy identity for the same email.
+  // Never attach a legacy quota snapshot to that new identity.
+  const byEmail = new Map();
+  for (const item of logins) {
+    if (!item || !["antigravity", "plugin:antigravity"].includes(item.agent)) continue;
+    const email = getLoginEmail(item);
+    if (email && (!byEmail.has(email) || item.agent === "plugin:antigravity")) byEmail.set(email, item);
+  }
+  const antigravityLogins = [...byEmail.values()];
 
   const magpieFirst = antigravityLogins.find((item) => item.first) || antigravityLogins.find((item) => item.on) || null;
   const magpieFirstEmail = getLoginEmail(magpieFirst);
@@ -649,7 +655,8 @@ export function getFullState() {
   for (const email of allEmails) {
     const loginEntry = antigravityLogins.find((item) => getLoginEmail(item) === email) || null;
     const vaultEntry = vault.accounts?.[email] || null;
-    const quotaEntry = quotas?.[`antigravity/${email}`] || null;
+    const quotaProvider = loginEntry?.agent || "antigravity";
+    const quotaEntry = quotas?.[`${quotaProvider}/${email}`] || null;
     const quotaSummary = summarizeQuotaEntry(quotaEntry);
 
     const hasMagpieAuth = Boolean(loginEntry?.auth?.refresh_token || loginEntry?.auth?.access_token);
@@ -657,11 +664,13 @@ export function getFullState() {
     const isEligible = Boolean(
       loginEntry?.project ||
       loginEntry?.auth?.project ||
+      (loginEntry?.agent === "plugin:antigravity" && loginEntry?.plan) ||
       quotaSummary?.plan ||
       !loginEntry
     );
 
     const rawPlan =
+      (loginEntry?.agent === "plugin:antigravity" && loginEntry?.plan) ||
       quotaSummary?.plan ||
       loginEntry?.plan ||
       null;

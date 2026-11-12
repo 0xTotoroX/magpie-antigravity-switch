@@ -23,3 +23,5 @@ macOS 上的 Magpie 页面插件与 CLI，使用 JavaScript ES modules、Node.js
 - `npm test` 是隔离回归验证；真实账号切换与系统授权交互需另外说明实际验证范围。
 - README 和公开 Release 只写用户需要的功能、安装与兼容说明；个人开发、本机版本和验收过程留在私有 Runbook。
 - 源码可能由已安装插件直接使用，修改 `core.mjs` 或 `daemon.mjs` 会触发后台进程自动重载。先在隔离副本验证，再同步。
+
+- 读取兼容旧 `antigravity` 与新 `plugin:antigravity` 登录；同邮箱以插件身份为准，只读其自身配额键。插件保存套餐优先，缺配额不借用旧身份缓存。迁移冲突与无配额场景由隔离回归覆盖。
