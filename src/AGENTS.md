@@ -10,3 +10,5 @@
 备份 `manifest.json` 逐项记录 SHA-256 或明确不存在；所有文件校验完成后才保存 `initialBackupPath`。旧备份保留，通过新清单的 `previousBackupPath` 回溯。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+
+- 读取兼容旧 `antigravity` 与新 `plugin:antigravity` 登录；同邮箱以插件身份为准，只读其自身配额键。插件保存套餐优先，缺配额不借用旧身份缓存。迁移冲突与无配额场景由隔离回归覆盖。

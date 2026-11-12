@@ -1,6 +1,6 @@
 {
   "name": "magpie-antigravity-switch",
-  "version": "0.1.3",
+  "version": "0.1.4-local.1",
   "description": "在 Magpie 内快速切换 Antigravity 桌面端与 CLI 登录账号，同步查看各账号实时配额与自动备份客户端凭证",
   "type": "module",
   "main": "./host.mjs",

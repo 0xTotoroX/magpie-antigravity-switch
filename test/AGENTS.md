@@ -11,3 +11,5 @@
 使用 `npm test`；不要用真实用户目录或真实凭据替代 fixture。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+
+- 读取兼容旧 `antigravity` 与新 `plugin:antigravity` 登录；同邮箱以插件身份为准，只读其自身配额键。插件保存套餐优先，缺配额不借用旧身份缓存。迁移冲突与无配额场景由隔离回归覆盖。
