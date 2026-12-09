@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 本机页面服务的账号快照、i18n.js 文案与 Magpie 页面桥接。
- * [OUTPUT]: 额度、套餐简称、桌面与 CLI 账号标识、原位切换反馈、仅 CLI 的本机可见性偏好。
+ * [OUTPUT]: 额度、套餐简称、桌面与 CLI 账号标识、原位切换反馈、CLI 按钮的本机可见性偏好。
  * [POS]: 经典脚本页面渲染器；不持有 OAuth 凭据。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -45,7 +45,13 @@
     document.getElementById("feedbackDialog").showModal();
   }
 
-  function finishCommand(cmd, result) {
+  function cliActionCopy(shared) {
+    if (shared === true) return { label: "switchDefault", title: "cliShared", saved: "defaultSaved" };
+    if (shared === false) return { label: "cliOnly", title: "cliNext", saved: "cliSaved" };
+    return { label: "switchLogin", title: "scopeUnknown", saved: "saved" };
+  }
+
+  function finishCommand(cmd, result, current = currentState?.current) {
     const warning = result.ok === false || Boolean(result.pageWarning);
     const detail = result.pageMessage || result.message || "";
     if (cmd.type === "refresh") {
@@ -57,7 +63,7 @@
       return;
     }
     const label = cmd.type === "switch"
-      ? result.ok === false ? "switchFailed" : warning ? "desktopWarning" : cmd.target === "cli" ? "cliSaved" : "saved"
+      ? result.ok === false ? "switchFailed" : warning ? "desktopWarning" : cmd.target === "cli" ? cliActionCopy(current?.cliUsesSharedLogin).saved : "saved"
       : null;
     feedback = { cmd, label, detail, warning };
     clearTimeout(feedbackTimer);
@@ -243,10 +249,11 @@
         aria-label="${label}" title="${escapeHtml(i18n.backend(warning.detail))}">
         <span class="action-icon icon-info" aria-hidden="true">i</span><span>${shortLabel}</span></button>`;
     }
-    const title = cli ? `title="${t(currentState?.current?.cliUsesSharedLogin ? "cliShared" : "cliNext")}"` : "";
+    const copy = cliActionCopy(currentState?.current?.cliUsesSharedLogin);
+    const title = cli ? `title="${t(copy.title)}"` : "";
     const locked = pendingCommand || currentState?.error || !account.hasCredentials ? "disabled" : "";
     return `<button type="button" class="btn ${cli ? "btn-cli" : "btn-primary"}" ${attrs}
-      data-action="${action}" data-email="${escapeHtml(account.email)}" ${title} ${locked}>${t(cli ? "cliOnly" : "switch")}</button>`;
+      data-action="${action}" data-email="${escapeHtml(account.email)}" ${title} ${locked}>${t(cli ? copy.label : "switch")}</button>`;
   }
 
   function renderAccountRow(account, quotaGroups = QUOTA_GROUPS) {
@@ -402,7 +409,7 @@
     }
     readError = "";
     if (trackedCommand && state.lastSwitch?.cmdId === trackedCommand.id) {
-      finishCommand(trackedCommand, state.lastSwitch);
+      finishCommand(trackedCommand, state.lastSwitch, state.current);
       trackedCommand = null;
     }
     render(state);
@@ -440,7 +447,7 @@
       const state = await globalThis.agyPage.command(fullCmd);
       if (state?.lastSwitch?.cmdId !== cmdId) throw Error(t("commandTimeout"));
       if (refresh || trackedCommand) {
-        finishCommand(fullCmd, state.lastSwitch);
+        finishCommand(fullCmd, state.lastSwitch, state.current);
         if (!refresh) trackedCommand = null;
       }
       receiveState(state);
