@@ -105,11 +105,24 @@ test("an unverified desktop keeps the regular switch actions without a standing 
   assert.match(accountRow(html, "another@example.test"), /data-action="switch-all"/);
 });
 
-test("the CLI-only control describes the shared login for recent local agy", () => {
-  const state = baseState();
-  state.current = { cliEmail: "old@example.test", cliUsesSharedLogin: true };
-  state.accounts = [{ email: "next@example.test", isPaid: true, isEligible: true, hasCredentials: true }];
-  assert.match(page(state).el("accountList").innerHTML, /title="新启动的 CLI 和桌面端共用此登录"/);
+test("CLI action and completion reflect the sign-in scope reported by the service", async () => {
+  const email = "next@example.test";
+  for (const [shared, label, saved] of [
+    [true, "切换默认账号", "默认账号已切换"], [false, "仅 CLI", "CLI 已切换"], [undefined, "切换登录", "已保存"]
+  ]) {
+    const state = baseState();
+    state.accounts = [{ email, isEligible: true, hasCredentials: true }];
+    const response = { ...state, current: { cliUsesSharedLogin: shared } };
+    const p = page(state, "zh", async cmd => {
+      assert.equal(cmd.target, "cli");
+      assert.equal(cmd.reloadDesktop, false);
+      return { ...response, lastSwitch: { cmdId: cmd.id, ok: true } };
+    });
+    p.clickSwitch(email, "switch-cli");
+    await new Promise(setImmediate);
+    assert.ok(p.el("accountList").innerHTML.includes(`>${label}</button>`));
+    assert.equal(p.el("operationStatus").textContent, `${email} · ${saved}`);
+  }
 });
 
 test("CLI actions and tags start hidden and reopen in the last selected state", async () => {
@@ -336,7 +349,7 @@ test("the page follows Magpie language changes and keeps tier multipliers", asyn
   assert.match(html, /Gemini 5h: 8%/);
   assert.match(html, /Reset time: /);
   for (const value of ["32min", "6h32min", "6d4h"]) assert.ok(html.includes(`>${value}</span>`));
-  assert.match(html, /CLI only/);
+  assert.match(html, />Switch sign-in<\/button>/);
   assert.doesNotMatch(html, /\p{Script=Han}/u);
 
   await p.clickRefresh();
@@ -638,7 +651,7 @@ test("sign-in renewal failures stay in the toolbar with a localized cause and ca
 
 test("quota progress and account switching stay independent when their responses overlap", async () => {
   const email = "switch@example.test";
-  const state = { ...baseState(), accounts: [{ email, isEligible: true, hasCredentials: true }] };
+  const state = { ...baseState(), current: { cliUsesSharedLogin: false }, accounts: [{ email, isEligible: true, hasCredentials: true }] };
   const finish = {};
   const p = page(state, "zh", cmd => new Promise(resolve => {
     finish[cmd.type] = (message) => resolve({ ...state, lastSwitch: { cmdId: cmd.id, ok: true, pageMessage: message } });
