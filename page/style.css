@@ -9,7 +9,7 @@
   --bg: var(--magpie-bg, light-dark(#f4f4f6, #1a1a1e));
   --card: var(--magpie-card, light-dark(#fff, #232327));
   --surface-radius: 12px;
-  --action-width: 146px;
+  --action-width: 176px;
   --text: var(--magpie-fg, light-dark(#1c1c21, #ededf1));
   --secondary: var(--magpie-fg-2, light-dark(#4b4b53, #b9b9c1));
   --muted: color-mix(in srgb, var(--secondary) 85%, var(--card));
@@ -61,7 +61,7 @@ body {
 
 .shell.hide-cli-actions {
   --action-width: 71px;
-  --action-columns: 1;
+  --action-tracks: minmax(0, 1fr);
 }
 
 .topbar {
@@ -665,7 +665,7 @@ body {
 
 .account-actions {
   display: grid;
-  grid-template-columns: repeat(var(--action-columns, 2), minmax(0, 1fr));
+  grid-template-columns: var(--action-tracks, 71px minmax(0, 1fr));
   align-items: center;
   gap: 4px;
   width: min(var(--action-width), 100%);
